@@ -1,5 +1,11 @@
 # School first aid chatbot configuration
 
+retrieval:
+  k: 3                       # chunks retrieved per question
+  similarity_threshold: 0.5  # below this best score, return the fallback (no LLM call)
+
 llm:
   model: llama3.2:3b
   temperature: 0
+
+disclaimer: "This is general first aid information, not medical advice. Always tell the school nurse or a teacher."
