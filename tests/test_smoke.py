@@ -5,7 +5,7 @@ import importlib
 import pytest
 
 MODULES = ["src", "src.ingest", "src.chunk", "src.index", "src.retrieve",
-           "src.emergency", "src.llm", "src.pipeline"]
+           "src.emergency", "src.guard", "src.llm", "src.pipeline"]
 
 
 @pytest.mark.parametrize("name", MODULES)

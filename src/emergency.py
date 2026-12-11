@@ -117,6 +117,11 @@ COMBO_RULES: tuple[tuple[str, frozenset[str], frozenset[str]], ...] = (
         frozenset({"wont stop", "cant stop", "not stopping", "everywhere"}),
     ),
     (
+        "heavy bleeding",
+        frozenset({"blood", "bleeding", "bleeds", "bleed"}),
+        frozenset({"so much", "a lot", "lots", "heavy", "heavily", "gushing"}),
+    ),
+    (
         "choking + still coughing/can't talk",
         frozenset({"choked", "choking", "chokes"}),
         frozenset({"still coughing", "cant talk", "cant speak"}),

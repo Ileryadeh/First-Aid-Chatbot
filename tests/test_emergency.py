@@ -37,6 +37,8 @@ EMERGENCY = [
     "he nearly choked and is still coughing",
     "my head hurts and I threw up",
     "she almost stopped breathing",
+    "why is my knee bleeding so much",
+    "there's a lot of blood from his arm",
 ]
 
 NOT_EMERGENCY = [
