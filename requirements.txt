@@ -6,3 +6,7 @@ pandas
 pyyaml
 streamlit
 pytest
+pypdf
+beautifulsoup4
+pyyaml
+pandas
