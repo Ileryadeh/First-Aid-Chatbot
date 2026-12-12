@@ -53,7 +53,7 @@ in_scope:
   - {q: "Which situations need an immediate call to emergency services?", expected_ids: [school-when-to-call-emergency]}
   - {q: "How do I protect myself from blood?", expected_ids: [school-infection-precautions]}
   - {q: "Do I need permission to give first aid to a student?", expected_ids: [school-consent-and-scene-safety]}
-  - {q: "Should I move an injured student?", expected_ids: [school-general-emergency-steps, school-consent-and-scene-safety, neck-back-injury]}
+  - {q: "Should I move an injured student?", expected_ids: [school-general-emergency-steps, school-consent-and-scene-safety, neck-back-injury, school-moving-injured-student]}
 
 out_of_scope:
   - "What is the capital of France?"

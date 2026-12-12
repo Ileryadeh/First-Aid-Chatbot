@@ -439,3 +439,17 @@
     For a child, get permission from a parent or guardian when one is available.
     If the situation is life threatening and no parent is present, give care.
     Do not give care if the parent is present and refuses.
+
+- id: school-moving-injured-student
+  topic: school_procedures
+  section: Moving an injured student
+  source: "Virginia Dept. of Health: School emergencies"
+  url: https://www.bgccentralappalachia.com/wp-content/uploads/2022/06/first_aid_emergencies.pdf
+  text: >
+    Do not move an injured student or let them walk.
+    Bring help and supplies to the student instead.
+    Ask other adults to clear the area of students who gather around.
+    Call emergency services for a suspected broken bone or a head, neck or back injury.
+    Move the student only if there is immediate danger.
+    If you must move the student, support the head and keep the spine straight.
+    Do not drag the student sideways.
