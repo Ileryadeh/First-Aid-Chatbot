@@ -5,19 +5,39 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
 
-# Environments
+# Environments and secrets
 .venv/
+venv/
+env/
 .env
+.env.*
+!.env.example
+.streamlit/secrets.toml
 
-# Vector index files
+# Vector index and embedding caches (rebuilt by src/index.py)
 index/
+data/index/
 *.faiss
+*.pkl
+*.npy
 chroma*/
 
 # Data
 data/raw/*
 !data/raw/.gitkeep
 
-# OS
+# Logs
+*.log
+
+# Editors and OS
+.vscode/
+.idea/
 .DS_Store
+Thumbs.db
+desktop.ini

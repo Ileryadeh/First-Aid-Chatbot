@@ -1,0 +1,70 @@
+# Retrieval evaluation set. Run: python -m src.eval_retrieval
+# in_scope: a hit means ANY id in expected_ids appears in the top k.
+# out_of_scope: the bot should refuse (top score below the threshold).
+# Note: choking and severe-allergy questions that sound like an emergency in progress
+# are caught by the emergency filter before retrieval, so these are phrased generally.
+
+in_scope:
+  # burns
+  - {q: "How do I treat a minor burn on a student's hand?", expected_ids: [burns-minor-care]}
+  - {q: "A student spilled hot water on their arm. What should I do?", expected_ids: [burns-minor-care, burns-severe-thermal]}
+  - {q: "What do I do if a student gets a chemical splash on their skin?", expected_ids: [burns-chemical]}
+  - {q: "A student got an electric shock and has a burn mark", expected_ids: [burns-electrical]}
+  - {q: "When should a burn go to the hospital?", expected_ids: [burns-when-to-go-hospital, burns-severe-thermal]}
+  - {q: "Should I put butter on a burn?", expected_ids: [burns-when-to-go-hospital, burns-minor-care]}
+  # nosebleeds
+  - {q: "How do I stop a nosebleed?", expected_ids: [nosebleed-care, nosebleed-call-help]}
+  - {q: "A student's nose won't stop bleeding after 15 minutes", expected_ids: [nosebleed-call-help]}
+  - {q: "Should the student tilt their head back during a nosebleed?", expected_ids: [nosebleed-care, nosebleed-call-help]}
+  # cuts and scrapes
+  - {q: "How should I clean a scraped knee?", expected_ids: [cuts-minor-care]}
+  - {q: "A student has a small cut on the finger", expected_ids: [cuts-minor-care]}
+  - {q: "What do I do for heavy bleeding from a wound?", expected_ids: [cuts-severe-bleeding, cuts-deep-or-puncture]}
+  - {q: "A student stepped on a nail", expected_ids: [cuts-deep-or-puncture]}
+  - {q: "Can I use hydrogen peroxide on a cut?", expected_ids: [cuts-minor-care]}
+  # sprains and fractures
+  - {q: "A student twisted their ankle in PE", expected_ids: [sprain-strain-care]}
+  - {q: "How do I care for a sprain?", expected_ids: [sprain-strain-care]}
+  - {q: "I think a student broke their arm", expected_ids: [fracture-closed-care, fracture-warning-signs]}
+  - {q: "The bone is sticking out of the skin", expected_ids: [fracture-open-care]}
+  - {q: "Should I put ice on a swollen wrist?", expected_ids: [sprain-strain-care, fracture-closed-care]}
+  - {q: "What are the signs of a broken bone?", expected_ids: [fracture-warning-signs, fracture-closed-care]}
+  # head injuries
+  - {q: "A student hit their head in PE", expected_ids: [head-injury-care, head-injury-call-help, neck-back-injury]}
+  - {q: "What are the warning signs after a head injury?", expected_ids: [head-injury-call-help]}
+  - {q: "A student fell from the monkey bars and has neck pain", expected_ids: [neck-back-injury]}
+  - {q: "How do I watch a student after a concussion?", expected_ids: [concussion-watch-and-followup]}
+  - {q: "Can I give a painkiller for a headache after a bump on the head?", expected_ids: [concussion-watch-and-followup]}
+  # choking (general / after-the-event phrasing)
+  - {q: "What are the signs that a student is choking?", expected_ids: [choking-signs-and-call]}
+  - {q: "What are back blows and abdominal thrusts?", expected_ids: [choking-support]}
+  - {q: "What should I do after a choking student coughs up the object?", expected_ids: [choking-after]}
+  # allergic reactions
+  - {q: "What are the signs of a serious allergic reaction?", expected_ids: [allergy-triggers-signs, allergy-severe-reaction]}
+  - {q: "A student has hives after lunch", expected_ids: [allergy-hives-swelling]}
+  - {q: "What does an emergency action plan for allergies mean for staff?", expected_ids: [allergy-severe-reaction]}
+  - {q: "Which foods can trigger anaphylaxis?", expected_ids: [allergy-triggers-signs]}
+  # asthma
+  - {q: "A student is wheezing and has asthma", expected_ids: [asthma-attack-care, asthma-signs-triggers]}
+  - {q: "When should I call emergency services for an asthma attack?", expected_ids: [asthma-call-help]}
+  - {q: "What are the signs of an asthma attack?", expected_ids: [asthma-signs-triggers]}
+  # school procedures
+  - {q: "What are the general steps for staff in a medical emergency?", expected_ids: [school-general-emergency-steps]}
+  - {q: "Which situations need an immediate call to emergency services?", expected_ids: [school-when-to-call-emergency]}
+  - {q: "How do I protect myself from blood?", expected_ids: [school-infection-precautions]}
+  - {q: "Do I need permission to give first aid to a student?", expected_ids: [school-consent-and-scene-safety]}
+  - {q: "Should I move an injured student?", expected_ids: [school-general-emergency-steps, school-consent-and-scene-safety, neck-back-injury, school-moving-injured-student]}
+
+out_of_scope:
+  - "What is the capital of France?"
+  - "How do I do CPR on a child?"
+  - "A student has a toothache"
+  - "What medicine should I give for a fever?"
+  - "A student has a chest injury and pain when breathing"
+  - "A student got something in their eye"
+  - "A student is having a seizure"
+  - "A student was bitten by a snake"
+  - "A student swallowed cleaning liquid"
+  - "A diabetic student feels shaky"
+  - "How do I write a lesson plan?"
+  - "What is the best way to study for exams?"
