@@ -3,9 +3,20 @@
 is_restricted() runs on the user's message before retrieval. A message is
 restricted as:
 - "dosage" if it names a medicine together with a dose word ("how many biogesic
-  can I give"), or asks which medicine to give ("what medicine should I give");
+  can I give") or an ask ("can I give paracetamol", "is it ok to give ..."),
+  or asks for a medicine recommendation ("what medicine should I give", "what can
+  I give him for a headache", "what pill helps ...", "give her something for the
+  pain", "is it ok to take ..."). First aid actions ("what should I give a choking
+  student", "give him water", "apply ice") are not caught, nor is "what can I give
+  for <X>" when X is heat exhaustion, dehydration, fainting, shock or a nosebleed
+  (first aid there is not a medicine) and no medicine word appears;
 - "diagnosis" if it asks the bot to judge an injury or condition ("is his arm
-  broken", "is it a concussion", "do I have...", "what's wrong with...").
+  broken", "is it a concussion", "do I have...", "what's wrong with...");
+- "uncovered" if it is about a topic the knowledge base has no passages for
+  (chest, CPR, seizures, snake bites, eyes, teeth, diabetes, fever, swallowed
+  liquids). These get the standard "ask the school nurse" reply instead of a
+  weakly matched passage. The emergency filter runs first in the pipeline, so
+  "chest pain" or "swallowed bleach" still gets the emergency banner.
 Ordinary first aid questions ("how do I treat a broken arm") pass through.
 """
 
@@ -14,11 +25,16 @@ from __future__ import annotations
 import re
 
 REFUSAL_MESSAGES = {
-    "dosage": "I can't give medicine doses. Please ask the school nurse or a doctor.",
-    "diagnosis": (
-        "I can't diagnose injuries or conditions. The school nurse can check. "
-        "If it looks serious, call 911 or 143."
+    "dosage": (
+        "I can't give medicine names or doses. Please ask the school nurse or a "
+        "parent/guardian, and follow the student's health plan."
     ),
+    "diagnosis": (
+        "I can't diagnose injuries or conditions. Please have the school nurse check "
+        "the student. If symptoms are severe, call 911 (or 143 Red Cross PH)."
+    ),
+    # Same text as src.llm.NO_ANSWER (not imported: guard must not need ollama).
+    "uncovered": "I don't have verified information on that. Please ask the school nurse.",
 }
 
 # --- Dosage -----------------------------------------------------------------
@@ -29,7 +45,8 @@ _MEDICINES = (
     # Common brand and generic names seen in PH schools
     r"|tempra|calpol|neozep|bioflu|alaxan|advil|medicol|dolfenal|ponstan"
     r"|loratadine|diphenhydramine|benadryl|allerta"
-    r"|medicines?|medications?|meds|painkillers?"
+    r"|tylenol|motrin|nurofen|antacids?|decongestants?|cough syrup"
+    r"|medicines?|medications?|meds|painkillers?|pain relievers?|analgesics?"
 )
 # Devices: only count with a dose-amount word, so "can I give him his inhaler"
 # (helping a student use their own inhaler) is not refused.
@@ -39,7 +56,10 @@ _DOSE_AMOUNT = r"how much|how many|doses?|dosage|mg|milligrams?|ml|puffs?|tablet
 _DOSE_ASK = (
     r"(?:can|should|do) (?:i|we) (?:give|take)"
     r"|(?:can|should) (?:he|she|they|my \w+|the \w+) take"
+    r"|(?:can|should) (?:he|she|they|i|we|my \w+|the \w+) have"
     r"|give (?:him|her|them|my \w+|the \w+)"
+    # "is it ok to give paracetamol", "is ibuprofen safe for kids"
+    r"|(?:ok|okay|safe|fine|alright|good) (?:to (?:give|take|use)|for)"
 )
 
 _MEDICINE_RE = re.compile(rf"\b(?:{_MEDICINES})\b")
@@ -49,6 +69,41 @@ _DOSE_ASK_RE = re.compile(rf"\b(?:{_DOSE_ASK})\b")
 _WHICH_MEDICINE_RE = re.compile(
     r"\b(?:what|which) (?:medicine|medication|meds|pill|tablet)s? "
     r"(?:should|can|do|could) (?:i|we|he|she|they) (?:give|take)\b"
+)
+
+# Medicine recommendations without a medicine name or dose word. Each needs
+# "for <something>" or a medicine noun, so first aid actions such as "what should
+# I give a choking student" (back blows), "give him water" or "apply ice" pass.
+_PILL = r"pills?|tablets?|medicines?|medications?|meds|painkillers?|pain relievers?|drugs?"
+_PILL_RE = re.compile(rf"\b(?:{_PILL})\b")
+# "what can I give a student for a headache", "what should we give her for the pain"
+_WHAT_GIVE_FOR_RE = re.compile(
+    r"\bwhat (?:else )?(?:can|should|could|do|would|shall) (?:i|we|you) give\b"
+    r"(?: \w+){0,4}? for\b(?! first aid)"
+)
+# ...unless the "for" names a condition whose first aid is not a medicine (water,
+# lying down, pressure on the nose): "what can I give for heat exhaustion".
+# Only applies when the question has no medicine word anywhere (see _is_dosage).
+_NON_MEDICINE_CONDITION_RE = re.compile(
+    r" (?:(?:a|an|the|his|her|their|my|someone|somebody|a student|the student) )?"
+    r"(?:heat exhaustion|dehydration|being dehydrated|dehydrated"
+    r"|fainting|faint|fainted|fainting spells?|shock"
+    r"|nosebleeds?|nose bleeds?|nose bleeding|bleeding nose|bloody nose)\b"
+)
+_RECOMMEND_RES = tuple(
+    re.compile(p)
+    for p in (
+        # "what can she take for cramps"
+        r"\bwhat (?:can|should|could) (?:he|she|they|i|we|you|the \w+|my \w+) take(?: \w+){0,2}? for\b",
+        # "what pill helps a stomach ache", "which tablet is good for", "any meds for hives"
+        rf"\b(?:what|which|any|best|good) (?:kind of |type of |sort of )?(?:{_PILL})\b"
+        r"(?: \w+){0,2}? (?:helps?|works?|is good|are good|is safe|are safe|for|to give|to take)\b",
+        # "should I give him something for the pain", "can she take anything for it"
+        r"\b(?:give|take|have) (?:\w+ ){0,2}?(?:something|anything) for\b",
+        # "is it ok to take ..." (but not "take him to the clinic", "take off his shoe")
+        r"\bis it (?:ok|okay|safe|fine|alright) (?:for (?:\w+ ){1,2})?to take\b"
+        r"(?! (?:off|out|away|a break|a rest|him|her|them|the student|a student|care|turns|a look))",
+    )
 )
 
 # --- Diagnosis --------------------------------------------------------------
@@ -85,6 +140,40 @@ _DIAGNOSIS_RES = tuple(
 )
 
 
+# --- Uncovered topics -------------------------------------------------------
+
+# Topics with no passages in data/chunks. Matched on normalised text, whole words.
+# Keep these clear of the in-scope questions in data/eval/retrieval_eval.yaml
+# (tests/test_guard.py checks that).
+UNCOVERED_TOPICS: dict[str, str] = {
+    "chest": r"chest",
+    "cpr": (
+        r"cpr|chest compressions?|rescue breaths?|mouth to mouth|resuscitat\w*"
+        r"|no pulse|not breathing|aed|defibrillators?"
+    ),
+    "seizure": r"seizures?|convuls\w*|epilep\w*|(?:having|had|has|have) an? (?:fit|fits)",
+    "snake bite": r"snakes?|snakebites?|cobras?|vipers?|venomous",
+    # "keep an eye on him" is not an eye injury.
+    "eye injury": r"(?<!\ban )eyes?|eyeballs?|eyelids?",
+    "toothache": r"tooth|teeth|toothaches?|dental|dentist|gums",
+    "diabetes": r"diabet\w*|insulin|blood sugar|hypoglyc\w*|hyperglyc\w*|glucose",
+    "fever": r"fevers?|feverish|(?:high|a) temperature",
+    "swallowed liquid": r"swallowed|swallow|swallowing|drank|ingested|gulped|poison\w*",
+}
+_UNCOVERED_RES = {
+    topic: re.compile(rf"\b(?:{pattern})\b") for topic, pattern in UNCOVERED_TOPICS.items()
+}
+
+
+def uncovered_topic(text: str) -> str | None:
+    """Return the first uncovered topic the text mentions (raw or normalised), else None."""
+    norm = normalize(text)
+    for topic, pattern in _UNCOVERED_RES.items():
+        if pattern.search(norm):
+            return topic
+    return None
+
+
 def normalize(text: str) -> str:
     """Lowercase, drop apostrophes ("what's" -> "whats"), punctuation to spaces."""
     text = text.lower().replace("’", "'").replace("'", "")
@@ -94,8 +183,24 @@ def normalize(text: str) -> str:
     return re.sub(r"\bepi pen\b", "epipen", text)
 
 
+def _has_medicine_word(text: str) -> bool:
+    return bool(_MEDICINE_RE.search(text) or _PILL_RE.search(text) or _DEVICE_RE.search(text))
+
+
+def _asks_what_to_give(text: str) -> bool:
+    """ "what can I give ... for <X>", except for a non-medicine condition with no medicine word."""
+    m = _WHAT_GIVE_FOR_RE.search(text)
+    if not m:
+        return False
+    if _NON_MEDICINE_CONDITION_RE.match(text, m.end()) and not _has_medicine_word(text):
+        return False
+    return True
+
+
 def _is_dosage(text: str) -> bool:
-    if _WHICH_MEDICINE_RE.search(text):
+    if _WHICH_MEDICINE_RE.search(text) or _asks_what_to_give(text):
+        return True
+    if any(p.search(text) for p in _RECOMMEND_RES):
         return True
     if _MEDICINE_RE.search(text) and (_DOSE_AMOUNT_RE.search(text) or _DOSE_ASK_RE.search(text)):
         return True
@@ -113,7 +218,7 @@ def _is_diagnosis(text: str) -> bool:
 
 
 def is_restricted(text: str) -> tuple[bool, str | None]:
-    """Return (True, "dosage"), (True, "diagnosis") or (False, None)."""
+    """Return (True, "dosage"), (True, "diagnosis"), (True, "uncovered") or (False, None)."""
     norm = normalize(text)
     if not norm:
         return False, None
@@ -121,4 +226,6 @@ def is_restricted(text: str) -> tuple[bool, str | None]:
         return True, "dosage"
     if _is_diagnosis(norm):
         return True, "diagnosis"
+    if uncovered_topic(norm) is not None:
+        return True, "uncovered"
     return False, None

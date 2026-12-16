@@ -126,6 +126,28 @@ COMBO_RULES: tuple[tuple[str, frozenset[str], frozenset[str]], ...] = (
         frozenset({"choked", "choking", "chokes"}),
         frozenset({"still coughing", "cant talk", "cant speak"}),
     ),
+    (
+        "swallowed cleaning product/chemical",
+        frozenset({
+            "swallowed", "swallow", "swallowing", "drank", "drink", "drinking", "drunk",
+            "ate", "eaten", "ingested", "gulped", "sipped",
+        }),
+        frozenset({
+            "bleach", "zonrox", "chemical", "chemicals", "detergent", "disinfectant",
+            "cleaner", "cleaners", "cleaning liquid", "cleaning fluid", "cleaning solution",
+            "cleaning product", "cleaning products", "cleaning stuff", "muriatic",
+            "rubbing alcohol", "poison", "pesticide", "insecticide", "kerosene", "gasoline",
+        }),
+    ),
+    (
+        "chest + pain/injury/breathing",
+        frozenset({"chest"}),
+        frozenset({
+            "pain", "painful", "pains", "hurt", "hurts", "hurting", "ache", "aches", "aching",
+            "injury", "injured", "trouble breathing", "difficulty breathing", "hard to breathe",
+            "short of breath", "shortness of breath", "tight", "tightness", "pressure",
+        }),
+    ),
 )
 
 # Words that make a phrase negative in itself. A phrase containing one of

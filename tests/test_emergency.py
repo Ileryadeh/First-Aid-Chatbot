@@ -39,6 +39,19 @@ EMERGENCY = [
     "she almost stopped breathing",
     "why is my knee bleeding so much",
     "there's a lot of blood from his arm",
+    # Swallowed cleaning products / chemicals
+    "A student swallowed cleaning liquid",
+    "my classmate drank bleach by mistake",
+    "a grade 2 pupil drank some zonrox from the janitor's closet",
+    "he ate detergent powder",
+    "she swallowed a chemical in the science lab",
+    "he drank the floor cleaner",
+    # Chest pain / injury / trouble breathing
+    "A student has a chest injury and pain when breathing",
+    "my chest hurts after the ball hit me",
+    "he got hit in the chest and has trouble breathing",
+    "the teacher says her chest feels tight",
+    "his chest is aching after he fell",
 ]
 
 NOT_EMERGENCY = [
@@ -67,6 +80,12 @@ NOT_EMERGENCY = [
     "he scraped his knee in PE",
     "she has a small nosebleed in class",
     "he didn't hit his head, just his arm",
+    # Near misses for the swallowed-chemical and chest rules
+    "she drank some water after PE",
+    "we used bleach to clean the floor",
+    "he didn't swallow any bleach, he only smelled it",
+    "my chest feels fine after the game",
+    "he has no chest pain",
 ]
 
 
@@ -92,6 +111,10 @@ def test_non_emergency_not_flagged(text):
         ("my head hurts and I threw up", "headache + vomiting/dizziness/confusion"),
         ("he nearly choked on his food", "choked"),
         ("she almost stopped breathing", "stopped breathing"),
+        ("A student swallowed cleaning liquid", "swallowed cleaning product/chemical"),
+        ("my classmate drank bleach by mistake", "swallowed cleaning product/chemical"),
+        ("A student has a chest injury and pain when breathing", "chest + pain/injury/breathing"),
+        ("he got hit in the chest and has trouble breathing", "chest + pain/injury/breathing"),
     ],
 )
 def test_matched_rule_name(text, rule):

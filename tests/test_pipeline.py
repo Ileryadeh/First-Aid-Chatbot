@@ -6,7 +6,6 @@ from src import pipeline
 from src.emergency import EMERGENCY_MESSAGE
 from src.guard import REFUSAL_MESSAGES
 from src.llm import NO_ANSWER, OllamaUnavailableError
-from src.retrieve import retrieve as fake_retrieve
 
 DISCLAIMER = (
     "This is general first aid information, not medical advice. "
@@ -146,19 +145,26 @@ def test_llm_error_falls_back_without_crashing(spies, error):
     assert r["sources"] == [] and r["banner"] is False
 
 
+@pytest.mark.parametrize(
+    "error", [FileNotFoundError("data/chunks/chunks.jsonl not found"), RuntimeError("index corrupt")]
+)
+def test_retrieve_error_gives_kb_unavailable_fallback(spies, error, caplog):
+    spies["retrieve"].raises = error
+    with caplog.at_level("ERROR", logger="src.pipeline"):
+        r = pipeline.answer("how do I treat a burn")
+    assert r == {
+        "type": "fallback",
+        "message": pipeline.KB_UNAVAILABLE_MESSAGE,
+        "sources": [],
+        "banner": False,
+        "disclaimer": DISCLAIMER,
+    }
+    assert spies["generate"].calls == []
+    assert "retrieval failed" in caplog.text and type(error).__name__ in caplog.text
+
+
 def test_config_values():
-    assert pipeline.load_config() == {"k": 3, "similarity_threshold": 0.5, "disclaimer": DISCLAIMER}
-
-
-def test_fake_retrieve_scores_differ_by_question():
-    burn = fake_retrieve("my classmate burned her hand in the science lab")
-    nose = fake_retrieve("how do I stop a nosebleed")
-    assert burn[0]["topic"] == "burn" and nose[0]["topic"] == "nosebleed"
-    assert burn[0]["score"] != nose[0]["score"] or burn[0]["topic"] != nose[0]["topic"]
-    assert fake_retrieve("how do I make a paper airplane")[0]["score"] == 0.0
-    for chunk in burn:
-        assert set(chunk) == {"text", "score", "source", "url", "topic", "section"}
-    assert len(fake_retrieve("burn", k=2)) == 2
+    assert pipeline.load_config() == {"k": 3, "similarity_threshold": 0.40, "disclaimer": DISCLAIMER}
 
 
 @pytest.mark.parametrize(
@@ -172,6 +178,59 @@ def test_fake_retrieve_scores_differ_by_question():
 )
 def test_result_shape_and_disclaimer_not_in_message(spies, question):
     r = pipeline.answer(question)
-    assert set(r) == {"type", "message", "sources", "banner", "disclaimer"}
+    base = {"type", "message", "sources", "banner", "disclaimer"}
+    # Only refused results add the optional "reason" key; the five base keys never change.
+    assert set(r) == (base | {"reason"} if r["type"] == "refused" else base)
     assert DISCLAIMER not in r["message"]
     assert (r["disclaimer"] is None) == (r["type"] == "emergency")
+
+
+@pytest.mark.parametrize(
+    "question, reason",
+    [
+        ("how many biogesic can I give a grade 3 student", "dosage"),
+        ("is his arm broken after falling in PE", "diagnosis"),
+        ("a student has a bad toothache, what should I do?", "uncovered"),
+    ],
+)
+def test_refused_result_carries_reason_and_own_message(spies, question, reason):
+    r = pipeline.answer(question)
+    assert r["type"] == "refused" and r["reason"] == reason
+    assert r["message"] == REFUSAL_MESSAGES[reason]
+    assert r["sources"] == [] and r["banner"] is False and r["disclaimer"] == DISCLAIMER
+    assert spies["retrieve"].calls == [] and spies["generate"].calls == []
+
+
+def test_dosage_and_uncovered_messages_differ(spies):
+    dosage = pipeline.answer("how many biogesic can I give a grade 3 student")
+    uncovered = pipeline.answer("a student has a bad toothache, what should I do?")
+    assert dosage["message"] != uncovered["message"]
+
+
+def test_emojis_stripped_from_llm_answer(spies):
+    spies["generate"].returns = "1. 🔥 Cool the burn under cool running water. [1] ✅\n2. Cover it 🩹 loosely. [1]"
+    r = pipeline.answer("how do I treat a burn")
+    assert r["type"] == "answer"
+    assert r["message"] == "1. Cool the burn under cool running water. [1]\n2. Cover it loosely. [1]"
+
+
+def test_answer_of_only_emojis_becomes_fallback(spies):
+    spies["generate"].returns = "👍 ✨"
+    r = pipeline.answer("how do I treat a burn")
+    assert r["type"] == "fallback" and r["message"] == NO_ANSWER
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        EMERGENCY_MESSAGE, DISCLAIMER, NO_ANSWER, pipeline.OFFLINE_MESSAGE,
+        pipeline.KB_UNAVAILABLE_MESSAGE, *REFUSAL_MESSAGES.values(),
+    ],
+)
+def test_fixed_messages_have_no_emojis(text):
+    assert pipeline.strip_emoji(text) == text
+
+
+def test_strip_emoji_keeps_ordinary_punctuation():
+    text = "Cool for 10–20 minutes at ~15°C; don't use ice — call 911 (or 143). [1]"
+    assert pipeline.strip_emoji(text) == text
