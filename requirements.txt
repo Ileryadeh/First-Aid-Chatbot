@@ -2,7 +2,6 @@ sentence-transformers
 faiss-cpu
 rapidfuzz
 ollama
-pandas
 pyyaml
 streamlit
 pytest

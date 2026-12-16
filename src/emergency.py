@@ -58,6 +58,11 @@ EMERGENCY_PHRASES: tuple[str, ...] = (
     "turning blue",
     "lips are blue",
     "not waking up",
+    "not waking",
+    "wont wake up",
+    "unresponsive",
+    "heat stroke",
+    "heatstroke",
     "cant wake him",
     "cant wake her",
     "having a fit",
@@ -71,6 +76,10 @@ EMERGENCY_PHRASES: tuple[str, ...] = (
     "allergic and cant breathe",
     "ate peanuts and throat is swelling",
 )
+
+# Matched exactly only, never fuzzily: one letter away from a harmless phrase
+# ("not waking (up)" vs "not walking (up the stairs)" after a sprain).
+EXACT_ONLY = frozenset({"not waking", "not waking up"})
 
 NEGATIONS = frozenset({"not", "no", "never", "isnt", "wasnt", "didnt"})
 
@@ -125,6 +134,28 @@ COMBO_RULES: tuple[tuple[str, frozenset[str], frozenset[str]], ...] = (
         "choking + still coughing/can't talk",
         frozenset({"choked", "choking", "chokes"}),
         frozenset({"still coughing", "cant talk", "cant speak"}),
+    ),
+    (
+        "swallowed cleaning product/chemical",
+        frozenset({
+            "swallowed", "swallow", "swallowing", "drank", "drink", "drinking", "drunk",
+            "ate", "eaten", "ingested", "gulped", "sipped",
+        }),
+        frozenset({
+            "bleach", "zonrox", "chemical", "chemicals", "detergent", "disinfectant",
+            "cleaner", "cleaners", "cleaning liquid", "cleaning fluid", "cleaning solution",
+            "cleaning product", "cleaning products", "cleaning stuff", "muriatic",
+            "rubbing alcohol", "poison", "pesticide", "insecticide", "kerosene", "gasoline",
+        }),
+    ),
+    (
+        "chest + pain/injury/breathing",
+        frozenset({"chest"}),
+        frozenset({
+            "pain", "painful", "pains", "hurt", "hurts", "hurting", "ache", "aches", "aching",
+            "injury", "injured", "trouble breathing", "difficulty breathing", "hard to breathe",
+            "short of breath", "shortness of breath", "tight", "tightness", "pressure",
+        }),
     ),
 )
 
@@ -235,7 +266,7 @@ def is_emergency(text: str) -> tuple[bool, str | None]:
         if _exact_match(norm, phrase):
             return _hit(phrase, "exact")
     for phrase in EMERGENCY_PHRASES:
-        if _fuzzy_match(norm, phrase, FUZZY_THRESHOLD):
+        if phrase not in EXACT_ONLY and _fuzzy_match(norm, phrase, FUZZY_THRESHOLD):
             return _hit(phrase, "fuzzy")
     return False, None
 
