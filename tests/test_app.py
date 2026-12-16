@@ -62,6 +62,12 @@ def test_emergency_banner_text(monkeypatch):
     assert "Call 911 (or 143 Red Cross PH) now" in at.error[0].value
 
 
+def test_offline_hint_uses_model_from_config(monkeypatch):
+    monkeypatch.setattr("src.llm.load_config", lambda *a, **k: {"model": "test-model:1b", "temperature": 0})
+    at = run_app(monkeypatch, RESULTS["offline"])
+    assert "ollama pull test-model:1b" in at.warning[0].value
+
+
 def test_answer_shows_sources_and_disclaimer(monkeypatch):
     at = run_app(monkeypatch, RESULTS["answer"])
     assert len(at.expander) == 1

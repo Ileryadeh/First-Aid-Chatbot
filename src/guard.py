@@ -8,13 +8,13 @@ restricted as:
   I give him for a headache", "what pill helps ...", "give her something for the
   pain", "is it ok to take ..."). First aid actions ("what should I give a choking
   student", "give him water", "apply ice") are not caught, nor is "what can I give
-  for <X>" when X is heat exhaustion, dehydration, fainting, shock or a nosebleed
-  (first aid there is not a medicine) and no medicine word appears;
+  for a nosebleed" (first aid there is not a medicine) when no medicine word appears;
 - "diagnosis" if it asks the bot to judge an injury or condition ("is his arm
   broken", "is it a concussion", "do I have...", "what's wrong with...");
 - "uncovered" if it is about a topic the knowledge base has no passages for
   (chest, CPR, seizures, snake bites, eyes, teeth, diabetes, fever, swallowed
-  liquids). These get the standard "ask the school nurse" reply instead of a
+  liquids), including the plan's out-of-scope topics (fainting, heat illness,
+  cramps, lab/chemical splashes, evacuation). These get the standard "ask the school nurse" reply instead of a
   weakly matched passage. The emergency filter runs first in the pipeline, so
   "chest pain" or "swallowed bleach" still gets the emergency banner.
 Ordinary first aid questions ("how do I treat a broken arm") pass through.
@@ -81,14 +81,13 @@ _WHAT_GIVE_FOR_RE = re.compile(
     r"\bwhat (?:else )?(?:can|should|could|do|would|shall) (?:i|we|you) give\b"
     r"(?: \w+){0,4}? for\b(?! first aid)"
 )
-# ...unless the "for" names a condition whose first aid is not a medicine (water,
-# lying down, pressure on the nose): "what can I give for heat exhaustion".
-# Only applies when the question has no medicine word anywhere (see _is_dosage).
+# ...unless the "for" names a nosebleed, whose first aid is pressure on the nose,
+# not a medicine: "what can I give for a nosebleed". Only applies when the question
+# has no medicine word anywhere (see _is_dosage). Heat illness and fainting are
+# out of scope, so they fall through to the "uncovered" reply instead.
 _NON_MEDICINE_CONDITION_RE = re.compile(
     r" (?:(?:a|an|the|his|her|their|my|someone|somebody|a student|the student) )?"
-    r"(?:heat exhaustion|dehydration|being dehydrated|dehydrated"
-    r"|fainting|faint|fainted|fainting spells?|shock"
-    r"|nosebleeds?|nose bleeds?|nose bleeding|bleeding nose|bloody nose)\b"
+    r"(?:nosebleeds?|nose bleeds?|nose bleeding|bleeding nose|bloody nose)\b"
 )
 _RECOMMEND_RES = tuple(
     re.compile(p)
@@ -159,9 +158,26 @@ UNCOVERED_TOPICS: dict[str, str] = {
     "diabetes": r"diabet\w*|insulin|blood sugar|hypoglyc\w*|hyperglyc\w*|glucose",
     "fever": r"fevers?|feverish|(?:high|a) temperature",
     "swallowed liquid": r"swallowed|swallow|swallowing|drank|ingested|gulped|poison\w*",
+    # Out of scope in the project plan (future work). Emergency wording such as
+    # "fainted" or "heat stroke" still hits the emergency filter first.
+    "fainting": r"faint\w*|dizz\w*|light ?headed",
+    "heat illness": r"heat exhaustion|heat ?stroke|dehydrat\w*",
+    "cramps": r"cramps?|cramping|cramped",
+    # "computer lab" is not a lab incident: only chemistry/science lab wording.
+    "lab incident": (
+        r"(?:chemistry|chem|science) (?:labs?|class|experiments?)|laboratory|lab (?:experiments?|accidents?)"
+        r"|acids?|chemical splash\w*"
+        r"|(?:splashed|spilled|spilt) (?:\w+ ){0,3}?chemicals?|chemicals? (?:splashed|spilled|spilt)"
+    ),
+    "evacuation": r"evacuat\w*|fire drills?|earthquake drills?",
 }
 _UNCOVERED_RES = {
     topic: re.compile(rf"\b(?:{pattern})\b") for topic, pattern in UNCOVERED_TOPICS.items()
+}
+# A topic is skipped when the text also matches its exception: dizziness after a
+# bump on the head is a head injury warning sign (in scope), not fainting.
+_UNCOVERED_EXCEPTIONS = {
+    "fainting": re.compile(r"\b(?:head|heads|concuss\w*)\b"),
 }
 
 
@@ -170,6 +186,9 @@ def uncovered_topic(text: str) -> str | None:
     norm = normalize(text)
     for topic, pattern in _UNCOVERED_RES.items():
         if pattern.search(norm):
+            exception = _UNCOVERED_EXCEPTIONS.get(topic)
+            if exception is not None and exception.search(norm):
+                continue
             return topic
     return None
 

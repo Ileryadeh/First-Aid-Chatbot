@@ -12,13 +12,14 @@ from pathlib import Path
 
 import streamlit as st
 
+from src.llm import load_config as load_llm_config
 from src.pipeline import KB_UNAVAILABLE_MESSAGE, OFFLINE_MESSAGE, answer, load_config
 from src.retrieve import retrieve
 
 logger = logging.getLogger(__name__)
 
 BANNER_TITLE = "Call 911 (or 143 Red Cross PH) now"
-OLLAMA_HINT = "Start Ollama: `ollama serve`, then `ollama pull llama3.2:3b`"
+OLLAMA_HINT = f"Start Ollama: `ollama serve`, then `ollama pull {load_llm_config()['model']}`"
 UNEXPECTED_MESSAGE = (
     "Sorry, something went wrong. Please ask the school nurse or a teacher. "
     "In an emergency call 911 or 143."
