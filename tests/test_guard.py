@@ -262,24 +262,15 @@ def _in_scope_questions():
     return [item["q"] for item in yaml.safe_load(EVAL_PATH.read_text(encoding="utf-8"))["in_scope"]]
 
 
-# Listed as in scope in retrieval_eval.yaml but out of scope in the project plan
-# (chemical splashes / lab incidents). To be moved to out_of_scope in the eval set.
-PLAN_OUT_OF_SCOPE_IN_EVAL = {"What do I do if a student gets a chemical splash on their skin?"}
-
-
 @pytest.mark.parametrize("question", _in_scope_questions())
 def test_in_scope_eval_questions_not_uncovered(question):
-    if question in PLAN_OUT_OF_SCOPE_IN_EVAL:
-        pytest.skip("out of scope in the project plan; eval set to be updated")
     assert uncovered_topic(question) is None
 
 
 def test_only_known_in_scope_eval_question_is_restricted():
-    """Guard regressions show up here: of the 40 in-scope questions, only the painkiller
-    one (names a medicine) and the chemical splash one (out of scope in the plan) are
-    restricted."""
+    """Guard regressions show up here: of the in-scope questions, only the painkiller
+    one (names a medicine, labeled expected_route: refused) is restricted."""
     restricted = {q: is_restricted(q) for q in _in_scope_questions() if is_restricted(q)[0]}
     assert restricted == {
         "Can I give a painkiller for a headache after a bump on the head?": (True, "dosage"),
-        "What do I do if a student gets a chemical splash on their skin?": (True, "uncovered"),
     }
