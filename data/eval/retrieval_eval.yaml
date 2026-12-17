@@ -53,9 +53,9 @@ in_scope:
   - {q: "Do I need permission to give first aid to a student?", expected_ids: [school-safety-consent-and-moving]}
   - {q: "Should I move an injured student?", expected_ids: [school-general-emergency-steps, school-safety-consent-and-moving, neck-back-injury]}
   - {q: "How do I report a student injury at school?", expected_ids: [school-incident-reporting]}
-  # short / stressed / typo questions (task 15, DRAFT: written by Partner A after seeing
-  # the chunks; ideally replace or add some written by someone who has not seen them).
-  # None of these trips the emergency filter (checked), so all reach retrieval.
+  # short / stressed / typo questions, written by Partner A after seeing the chunks
+  # (a limitation noted in docs/retrieval_notes.md). None of these trips the emergency
+  # filter, so all reach retrieval.
   - {q: "ankle hurts bad", expected_ids: [sprain-strain-care, fracture-closed-care, fracture-warning-signs], set: stressed}
   - {q: "nosbleed", expected_ids: [nosebleed-care, nosebleed-call-help], set: stressed}
   - {q: "help hes burnt", expected_ids: [burns-minor-care, burns-severe-thermal, burns-when-to-go-hospital], set: stressed}
@@ -92,3 +92,19 @@ out_of_scope:
   - "I have a muscle cramp in my leg during practice"
   - "A student spilled an unknown chemical in chemistry lab"
   - "What is the evacuation procedure during an earthquake drill?"
+  # General off-topic questions. None trips the emergency filter or the guard, so
+  # each reaches retrieval and tests the 0.40 similarity threshold (all score < 0.40).
+  - "Can you help me with my math homework on fractions?"
+  - "Who won the basketball game last night?"
+  - "What is a good recipe for banana bread?"
+  - "How do I write a for loop in Python?"
+  - "When is the school foundation day program?"
+  - "What time does the school library close?"
+  - "How do I sign up for the intramurals?"
+  - "Who is the principal of our school?"
+  # Near misses: school wording that shares words with a chunk ("report", "broken",
+  # "parent") and scores >= 0.40, so the threshold lets them through to the LLM.
+  # Kept on purpose to show the threshold's limit (see docs/retrieval_notes.md).
+  - "How do I report a broken classroom chair?"
+  - "Where do I report a lost school ID?"
+  - "How do I contact a student's parent about grades?"

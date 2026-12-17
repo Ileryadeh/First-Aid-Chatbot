@@ -393,14 +393,15 @@
     Ask permission before giving care, or ask a parent or guardian when available; in a life-threatening emergency with no parent present, give care, but stop if a parent refuses.
     Wear disposable gloves whenever you may touch blood or body fluids, avoid direct contact, dispose of used supplies safely, and wash hands with soap and running water afterward.
     Do not move an injured student or let them walk unless there is immediate danger; if you must move them, support the head and keep the spine straight without dragging sideways.
+    To protect yourself from blood, wear gloves and avoid touching blood or body fluids.
 
-# DRAFT: neither VDH nor PRC covers a full school incident-report form procedure.
-# Verify and replace source/url with your school's or DepEd's official policy before Task 17.
+# Team-written: neither VDH nor PRC gives a full incident-report procedure. The url is
+# the VDH school guide, the general guidance behind the notify-nurse/parent steps.
 - id: school-incident-reporting
   topic: school_procedures
   section: Reporting a student injury or incident
-  source: "School procedure draft (replace with DepEd or school policy)"
-  url: https://www.deped.gov.ph/
+  source: "School procedure (team-written from general school first-aid guidance)"
+  url: https://www.bgccentralappalachia.com/wp-content/uploads/2022/06/first_aid_emergencies.pdf
   text: >
     Notify the school nurse, clinic-in-charge or school head about the injury as soon as the student is safe.
     Contact the student's parent, legal guardian or designated emergency contact to explain what happened and the care given.

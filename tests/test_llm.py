@@ -141,6 +141,88 @@ def test_filter_keeps_exact_no_answer_reply(monkeypatch):
     assert (r.steps_kept, r.steps_dropped, r.other_lines_dropped) == (0, 0, 0)
 
 
+# --- Bare "call emergency services" steps (head bump case) --------------------
+
+HEAD_CHUNKS = [
+    {**CHUNKS[0], "section": "Neck or back injury after a fall", "text": (
+        "Suspect a spinal injury after any fall, collision or hard impact.\n"
+        "Call emergency services immediately if there is severe pain in the head, neck or back.\n"
+        "Call emergency services for tingling, numbness, loss of movement or trouble breathing.\n"
+        "Loosen clothing around the neck."
+    )},
+    {**CHUNKS[1], "section": "Concussion follow-up", "text": (
+        "Have the student stop the activity and rest. Watch the student closely."
+    )},
+]
+
+
+def _run_head(monkeypatch, reply):
+    monkeypatch.setattr(llm, "ollama", FakeOllama(reply=reply))
+    return llm.generate_with_details("A student bumped their head on a desk", HEAD_CHUNKS)
+
+
+def test_bare_call_gets_passage_signs_and_moves_after_care(monkeypatch):
+    reply = (
+        "1. Call emergency services immediately. [1]\n"
+        "2. Loosen clothing around the neck. [1]\n"
+        "3. Have the student stop the activity and rest. [2]"
+    )
+    r = _run_head(monkeypatch, reply)
+    assert r.answer == (
+        "1. Loosen clothing around the neck. [1]\n"
+        "2. Have the student stop the activity and rest. [2]\n"
+        "3. Call emergency services immediately if there is severe pain in the head, neck or back. [1]\n"
+        "4. Call emergency services for tingling, numbness, loss of movement or trouble breathing. [1]"
+    )
+    assert r.calls_restored == 1
+    assert r.steps_kept == 4
+    assert not any(_BARE(line) for line in r.answer.splitlines())
+
+
+def _BARE(line: str) -> bool:
+    return bool(re.fullmatch(r"\d+\. call emergency services(?: immediately| right away)?\.? \[\d+\]", line.lower()))
+
+
+@pytest.mark.parametrize("bare", [
+    "Call emergency services right away. [1]",
+    "call emergency services [1]",
+    "Get emergency help now. [1]",
+    "Call 911 immediately. [1]",
+])
+def test_bare_call_variants_are_restored(monkeypatch, bare):
+    r = _run_head(monkeypatch, f"1. {bare}\n2. Loosen clothing around the neck. [1]")
+    assert r.calls_restored == 1
+    assert "if there is severe pain in the head, neck or back" in r.answer
+
+
+def test_conditional_call_is_left_alone(monkeypatch):
+    reply = (
+        "1. Call emergency services if there is severe pain in the head, neck or back. [1]\n"
+        "2. Loosen clothing around the neck. [1]"
+    )
+    r = _run_head(monkeypatch, reply)
+    assert r.answer == reply
+    assert r.calls_restored == 0
+
+
+def test_bare_call_kept_when_passage_has_no_call_sentence(monkeypatch):
+    # Passage [2] never says to call for help: the step is kept, never dropped.
+    reply = "1. Have the student stop the activity and rest. [2]\n2. Call emergency services immediately. [2]"
+    r = _run_head(monkeypatch, reply)
+    assert r.answer == reply
+    assert r.calls_restored == 0
+
+
+def test_restored_sign_not_duplicated(monkeypatch):
+    reply = (
+        "1. Call emergency services for tingling, numbness, loss of movement or trouble breathing. [1]\n"
+        "2. Call emergency services immediately. [1]"
+    )
+    r = _run_head(monkeypatch, reply)
+    assert r.answer.count("tingling") == 1
+    assert r.answer.endswith("severe pain in the head, neck or back. [1]")
+
+
 def test_no_chunks_returns_no_answer_without_calling_model(fake):
     assert llm.generate("How do I treat a burn?", []) == llm.NO_ANSWER
     assert fake.calls == []

@@ -7,3 +7,5 @@ streamlit
 pytest
 pypdf
 beautifulsoup4
+# Only for scripts/make_avatar.py, a one-off that builds assets/avatar.png from assets/logo.png
+pillow

@@ -4,6 +4,9 @@ The model's output is filtered before it is shown: only numbered steps that
 cite an existing passage ([1]..[n]) are kept, and they are renumbered. Steps
 without a valid citation, and any other text (intros, notes, tips), are
 dropped. If no cited step is left, the fixed NO_ANSWER message is returned.
+A bare "Call emergency services (immediately)." step is replaced by the cited
+passage's own call-for-help sentences, which carry the "if"/"for" signs the
+model left out, and moved after the care steps (see restore_call_conditions).
 generate_with_details() also returns the raw model output for evaluation.
 """
 
@@ -11,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 try:
@@ -32,6 +35,16 @@ logger = logging.getLogger(__name__)
 _STEP_RE = re.compile(r"^\s*(?:\d+[.)]|[-*•])\s+(.*\S)\s*$")
 _CITATION_RE = re.compile(r"\[(\d+)\]")
 
+# A call-for-help step with no signs attached: "Call emergency services immediately. [1]"
+_BARE_CALL_RE = re.compile(
+    r"^(?:call|get) (?:emergency services|emergency help|911)"
+    r"(?: (?:immediately|right away|now|at once))?\.?$",
+    re.IGNORECASE,
+)
+# A passage sentence that tells you to call for help ("Call emergency services if ...").
+_CALL_SENTENCE_RE = re.compile(r"\b(?:call|get)\b.*\b(?:emergency (?:services|help)|911)\b", re.IGNORECASE)
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+
 
 @dataclass(frozen=True)
 class GenerationResult:
@@ -42,6 +55,7 @@ class GenerationResult:
     steps_kept: int
     steps_dropped: int   # numbered steps with no citation or a citation to a missing passage
     other_lines_dropped: int  # non-step text (intros, notes, tips)
+    calls_restored: int = 0   # bare "call emergency services" steps given back their signs
 
 
 class OllamaUnavailableError(RuntimeError):
@@ -110,6 +124,55 @@ def filter_steps(raw: str, n_passages: int) -> GenerationResult:
     return GenerationResult(answer, raw, len(kept), dropped, other)
 
 
+def _call_sentences(passage: str) -> list[str]:
+    """The passage's call-for-help sentences, e.g. "Call emergency services if ..."."""
+    text = " ".join(passage.split())
+    return [s for s in _SENTENCE_SPLIT_RE.split(text) if _CALL_SENTENCE_RE.search(s)]
+
+
+def restore_call_conditions(result: GenerationResult, chunks: list[dict]) -> GenerationResult:
+    """Give a bare "Call emergency services." step back the signs its passage attaches.
+
+    A small model shortens "Call emergency services immediately if there is severe
+    pain in the head, neck or back. [1]" to "Call emergency services immediately. [1]",
+    which tells every student with a bumped head to call 911. Each such step is
+    replaced by the cited passages' own call-for-help sentences, which are moved
+    after the care steps as "call ... if ..." signs. A bare call whose passages
+    have no call-for-help sentence is kept as it is: a call for help is never dropped.
+    """
+    if result.steps_kept == 0:
+        return result
+    care: list[str] = []
+    signs: list[str] = []
+    restored = 0
+    for line in result.answer.splitlines():
+        step = line.split(". ", 1)[1]  # answer lines are "n. step [k]"
+        body = _CITATION_RE.sub("", step).strip()
+        cited = [int(n) for n in _CITATION_RE.findall(step)]
+        if not _BARE_CALL_RE.match(body):
+            care.append(step)
+            continue
+        replacement = [
+            f"{s} [{n}]" for n in dict.fromkeys(cited) for s in _call_sentences(chunks[n - 1]["text"])
+        ]
+        if not replacement:
+            care.append(step)
+            continue
+        restored += 1
+        signs.extend(replacement)
+
+    if not restored:
+        return result
+    seen = {_CITATION_RE.sub("", s).strip().lower() for s in care}
+    for s in signs:
+        key = _CITATION_RE.sub("", s).strip().lower()
+        if key not in seen:
+            seen.add(key)
+            care.append(s)
+    answer = "\n".join(f"{i}. {s}" for i, s in enumerate(care, start=1))
+    return replace(result, answer=answer, steps_kept=len(care), calls_restored=restored)
+
+
 def generate(question: str, chunks: list[dict]) -> str:
     """Answer the question from the chunks only; see generate_with_details()."""
     return generate_with_details(question, chunks).answer
@@ -127,7 +190,9 @@ def generate_with_details(question: str, chunks: list[dict]) -> GenerationResult
         return GenerationResult(NO_ANSWER, "", 0, 0, 0)
 
     raw = _call_model(question, chunks)
-    result = filter_steps(raw, len(chunks))
+    result = restore_call_conditions(filter_steps(raw, len(chunks)), chunks)
+    if result.calls_restored:
+        logger.info("restored the signs on %d bare call-for-help step(s)", result.calls_restored)
     if result.steps_dropped or result.other_lines_dropped:
         # Counts only: the dropped text is not logged.
         logger.warning(

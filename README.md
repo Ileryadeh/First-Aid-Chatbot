@@ -10,12 +10,46 @@ information, not medical advice.
 ## Stack
 
 - **Embeddings:** `all-MiniLM-L6-v2` (sentence-transformers)
-- **Vector search:** FAISS `IndexFlatIP` (cosine similarity), top k = 3, similarity threshold 0.50
+- **Vector search:** FAISS `IndexFlatIP` (cosine similarity), top k = 3, similarity threshold 0.40
 - **Emergency filter:** keyword rules + RapidFuzz (typos), with negation handling
 - **LLM:** Ollama running locally, model `llama3.2:3b`, temperature 0
 - **UI:** Streamlit
 
 Settings live in `config.yaml`; the system prompt is `prompts/system_prompt.txt`.
+
+## Scope
+
+The knowledge base covers the plan's 6 first aid topics plus school procedures,
+in 29 hand-written chunks (`data/chunks/chunks.yaml`). Two plan topics are split
+into separate topic labels so each answer cites a clearer source:
+
+| Plan topic | Topic labels in the chunks |
+|---|---|
+| Burns | `burns` |
+| Cuts, scrapes and nosebleeds | `cuts_scrapes`, `nosebleeds` |
+| Sprains and fractures | `sprains_fractures` |
+| Falls and head injuries | `head_injuries` |
+| Choking | `choking` |
+| Allergic reactions and asthma attacks | `allergic_reactions`, `asthma` |
+| School procedures | `school_procedures` |
+
+**Why 29 chunks (the plan suggests about 15 to 25):** each chunk covers one
+situation, so a topic is split into care steps and "when to call for help"
+(for example `nosebleed-care` and `nosebleed-call-help`). Every chunk still
+belongs to one of the topics above.
+
+**Why two sources per topic:** most first aid topics combine the Virginia
+Department of Health school guide with an American Red Cross page, so each
+topic's steps can be cross-checked. The second source adds no content beyond
+the plan's topics. Cuts and scrapes use the VDH guide only. School procedures
+use the VDH guide, the Philippine Red Cross manual and one team-written chunk
+(incident reporting).
+
+Fainting, seizures, heat illness, chemical splashes and evacuation are future
+work and have no chunks. Emergency wording ("a student fainted", "having a
+seizure", "heat stroke") shows the 911 / 143 emergency banner. Non-emergency
+wording ("feels faint", "heat exhaustion after PE") gets the guard's "ask the
+school nurse" reply.
 
 ## Folder layout
 
@@ -39,7 +73,8 @@ first-aid-chatbot/
 │       └── retrieval_eval.yaml   in-scope (with expected chunk ids) and out-of-scope questions
 ├── docs/
 │   ├── license_register.csv      source, url, reuse_terms, date_checked
-│   └── retrieval_notes.md        chunk check, threshold choice, retrieval results
+│   ├── retrieval_notes.md        chunk check, threshold choice, retrieval results
+│   └── demo_questions.md         demo script: questions and expected behaviour
 ├── src/
 │   ├── ingest.py           extract and clean text from the raw sources
 │   ├── chunk.py            validate chunks.yaml and write chunks.jsonl
@@ -61,14 +96,16 @@ first-aid-chatbot/
 3. **Retrieve** the top 3 chunks, keeping only those that score at or above the threshold.
    If none are left, the bot gives the fallback: "I don't have verified information on that. Please ask the school nurse."
 4. **Generate** with Ollama from the kept chunks only. Each step must cite a passage `[n]`;
-   uncited steps are dropped. The disclaimer is shown with every non-emergency reply.
+   uncited steps are dropped. A bare "Call emergency services immediately" step is
+   replaced by the cited passage's own "call emergency services if …" signs and moved
+   after the care steps. The disclaimer is shown with every non-emergency reply.
 
 ## Setup
 
 Needs Python 3.10+ and Ollama running locally (see [Ollama setup](#ollama-setup)).
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
@@ -88,8 +125,10 @@ Run everything from the project root.
 | Validate chunks and regenerate `chunks.jsonl` | `python -m src.chunk` (`--check` to validate only) |
 | Rebuild the vector index | `python -m src.index` |
 | Evaluate retrieval (hit rate, MRR, threshold sweep) | `python -m src.eval_retrieval` (`-k 5` to change k) |
+| Route every eval question through the gates (no LLM) | `python scripts/route_eval.py` |
 | Extract text from raw sources | `python -m src.ingest` (`--list`, `--source vdh\|prc\|arc`, `--topic burns`) |
 | Try one question without the UI | `python -c "from src.pipeline import answer; print(answer('How do I stop a nosebleed?'))"` |
+| Rebuild the chat avatar (one-off; needs Pillow) | `python scripts/make_avatar.py assets/logo.png assets/avatar.png` |
 
 **After editing `data/chunks/chunks.yaml`:** run `python -m src.chunk`, then
 `python -m src.index`, then `python -m src.eval_retrieval`. The index is not
@@ -115,3 +154,35 @@ them to re-run `src.ingest`. The chatbot runs from the committed `chunks.jsonl`.
    ollama list
    ```
    `llama3.2:3b` should appear in the list.
+
+## Known limitations
+
+- **No query rewriting.** The question is embedded as typed. "What can I give
+  for a nosebleed?" gets the fallback reply instead of nosebleed steps, and
+  typos in the main word ("nosbleed", "wrist swolen") can score under the
+  threshold and fall back too.
+- **Short keyword questions can fall back.** "How do I care for a sprain?"
+  finds the right chunk, but its text never uses the word "sprain" (only its
+  section title does, and the model sees only the text), so the model replies
+  "I don't have verified information". Describing the situation works better:
+  "A student twisted their ankle in PE" gets the sprain steps.
+- **Listed topics only.** It covers the topics in [Scope](#scope). Other topics
+  get "ask the school nurse". Future-work emergencies are the exception: "a
+  student fainted" or "is having a seizure" shows the emergency banner, while
+  "feels faint" gets the "ask the school nurse" reply. School questions that share words with a
+  chunk can still get through the threshold. For example, "How do I report a broken
+  classroom chair?" gets the student incident-reporting steps
+  (see `docs/retrieval_notes.md`).
+- **Not a substitute for a nurse or emergency services.** It gives general
+  first aid steps from its sources, not medical advice, and it can't diagnose
+  or give medicine doses. In an emergency, call 911 or 143 (PH Red Cross) and
+  alert the school nurse.
+- **Needs a local Ollama model.** Answers need Ollama running with
+  `llama3.2:3b` pulled. Without it, the app shows the "not available right
+  now" message (the emergency filter and guard still work).
+- **Small local model.** `llama3.2:3b` can occasionally add a step that is
+  not in its passage and still cite a real passage for it. For example, "Check
+  the student's airway, breathing, and circulation (ABCs). [1]" appears in an
+  answer about a bumped head, but passage [1] doesn't say it. The citation filter
+  only checks that each step cites a passage that exists, so it can't catch this.
+  Answers should be checked against the sources shown under each reply.
