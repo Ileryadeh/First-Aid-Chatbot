@@ -39,6 +39,28 @@ EMERGENCY = [
     "she almost stopped breathing",
     "why is my knee bleeding so much",
     "there's a lot of blood from his arm",
+    # Swallowed cleaning products / chemicals
+    "A student swallowed cleaning liquid",
+    "my classmate drank bleach by mistake",
+    "a grade 2 pupil drank some zonrox from the janitor's closet",
+    "he ate detergent powder",
+    "she swallowed a chemical in the science lab",
+    "he drank the floor cleaner",
+    # Chest pain / injury / trouble breathing
+    "A student has a chest injury and pain when breathing",
+    "my chest hurts after the ball hit me",
+    "he got hit in the chest and has trouble breathing",
+    "the teacher says her chest feels tight",
+    "his chest is aching after he fell",
+    # Unresponsive / won't wake / heat stroke
+    "he is unresponsive",
+    "the student is unresponsive after falling off the bench",
+    "he won't wake up",
+    "she wont wake up after fainting",
+    "she is shaking and won't wake up",
+    "he is not waking",
+    "a student has heat stroke after PE",
+    "I think it's heatstroke, he's really hot and confused",
 ]
 
 NOT_EMERGENCY = [
@@ -67,6 +89,20 @@ NOT_EMERGENCY = [
     "he scraped his knee in PE",
     "she has a small nosebleed in class",
     "he didn't hit his head, just his arm",
+    # Near misses for the swallowed-chemical and chest rules
+    "she drank some water after PE",
+    "we used bleach to clean the floor",
+    "he didn't swallow any bleach, he only smelled it",
+    "my chest feels fine after the game",
+    "he has no chest pain",
+    # Near misses for unresponsive / not waking
+    "he is responsive and talking now",
+    "she isn't unresponsive, she answered me",
+    "he woke up and feels fine",
+    "he is not walking normally after a sprain",   # "not waking" is exact-only
+    "a student is not walking after twisting her ankle",
+    "he is not walking up the stairs after twisting his ankle",   # "not waking up" is exact-only
+    "she got heat rash on her arms",
 ]
 
 
@@ -92,6 +128,15 @@ def test_non_emergency_not_flagged(text):
         ("my head hurts and I threw up", "headache + vomiting/dizziness/confusion"),
         ("he nearly choked on his food", "choked"),
         ("she almost stopped breathing", "stopped breathing"),
+        ("A student swallowed cleaning liquid", "swallowed cleaning product/chemical"),
+        ("my classmate drank bleach by mistake", "swallowed cleaning product/chemical"),
+        ("A student has a chest injury and pain when breathing", "chest + pain/injury/breathing"),
+        ("he got hit in the chest and has trouble breathing", "chest + pain/injury/breathing"),
+        ("he is unresponsive", "unresponsive"),
+        ("he won't wake up", "wont wake up"),
+        ("he is not waking", "not waking"),
+        ("a student has heat stroke after PE", "heat stroke"),
+        ("heatstroke during PE", "heatstroke"),
     ],
 )
 def test_matched_rule_name(text, rule):

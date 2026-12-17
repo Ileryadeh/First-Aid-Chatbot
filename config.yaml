@@ -2,7 +2,7 @@
 
 retrieval:
   k: 3
-  similarity_threshold: 0.5
+  similarity_threshold: 0.40   # tuned with scripts/route_eval.py (in-scope 82.5%, out-of-scope refused 100%)
   chunks_path: data/chunks/chunks.jsonl     # new
   index_dir: data/index                     # new
   embedding_model: sentence-transformers/all-MiniLM-L6-v2   # new

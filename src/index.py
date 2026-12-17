@@ -6,6 +6,10 @@ Writes data/index/faiss.index and data/index/meta.json (git-ignored; rebuild any
 from __future__ import annotations
 
 import json
+import os
+
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")  # macOS faiss/torch OpenMP clash
+
 import sys
 from pathlib import Path
 from typing import Callable
