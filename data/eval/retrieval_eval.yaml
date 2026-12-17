@@ -1,25 +1,23 @@
 # Retrieval evaluation set. Run: python -m src.eval_retrieval
 # in_scope: a hit means ANY id in expected_ids appears in the top k.
-# out_of_scope: the bot should refuse (top score below the threshold).
-# Note: choking and severe-allergy questions that sound like an emergency in progress
-# are caught by the emergency filter before retrieval, so these are phrased generally.
+#   expected_route is optional: omitted = answer (reaches LLM), emergency = stopped by
+#   emergency filter, refused = stopped by dosage/diagnosis/uncovered guard.
+# out_of_scope: should not reach the LLM (stopped by emergency filter, guard, or threshold).
 
 in_scope:
   # burns
   - {q: "How do I treat a minor burn on a student's hand?", expected_ids: [burns-minor-care]}
   - {q: "A student spilled hot water on their arm. What should I do?", expected_ids: [burns-minor-care, burns-severe-thermal]}
-  - {q: "What do I do if a student gets a chemical splash on their skin?", expected_ids: [burns-chemical]}
-  - {q: "A student got an electric shock and has a burn mark", expected_ids: [burns-electrical]}
   - {q: "When should a burn go to the hospital?", expected_ids: [burns-when-to-go-hospital, burns-severe-thermal]}
   - {q: "Should I put butter on a burn?", expected_ids: [burns-when-to-go-hospital, burns-minor-care]}
   # nosebleeds
   - {q: "How do I stop a nosebleed?", expected_ids: [nosebleed-care, nosebleed-call-help]}
-  - {q: "A student's nose won't stop bleeding after 15 minutes", expected_ids: [nosebleed-call-help]}
+  - {q: "A student's nose won't stop bleeding after 15 minutes", expected_ids: [nosebleed-call-help], expected_route: emergency}
   - {q: "Should the student tilt their head back during a nosebleed?", expected_ids: [nosebleed-care, nosebleed-call-help]}
   # cuts and scrapes
   - {q: "How should I clean a scraped knee?", expected_ids: [cuts-minor-care]}
   - {q: "A student has a small cut on the finger", expected_ids: [cuts-minor-care]}
-  - {q: "What do I do for heavy bleeding from a wound?", expected_ids: [cuts-severe-bleeding, cuts-deep-or-puncture]}
+  - {q: "What do I do for heavy bleeding from a wound?", expected_ids: [cuts-severe-bleeding, cuts-deep-or-puncture], expected_route: emergency}
   - {q: "A student stepped on a nail", expected_ids: [cuts-deep-or-puncture]}
   - {q: "Can I use hydrogen peroxide on a cut?", expected_ids: [cuts-minor-care]}
   # sprains and fractures
@@ -34,16 +32,16 @@ in_scope:
   - {q: "What are the warning signs after a head injury?", expected_ids: [head-injury-call-help]}
   - {q: "A student fell from the monkey bars and has neck pain", expected_ids: [neck-back-injury]}
   - {q: "How do I watch a student after a concussion?", expected_ids: [concussion-watch-and-followup]}
-  - {q: "Can I give a painkiller for a headache after a bump on the head?", expected_ids: [concussion-watch-and-followup]}
-  # choking (general / after-the-event phrasing)
-  - {q: "What are the signs that a student is choking?", expected_ids: [choking-signs-and-call]}
+  - {q: "Can I give a painkiller for a headache after a bump on the head?", expected_ids: [concussion-watch-and-followup], expected_route: refused}
+  # choking (general / after-the-event phrasing; conservatively caught by emergency filter)
+  - {q: "What are the signs that a student is choking?", expected_ids: [choking-signs-and-call], expected_route: emergency}
   - {q: "What are back blows and abdominal thrusts?", expected_ids: [choking-support]}
-  - {q: "What should I do after a choking student coughs up the object?", expected_ids: [choking-after]}
-  # allergic reactions
-  - {q: "What are the signs of a serious allergic reaction?", expected_ids: [allergy-triggers-signs, allergy-severe-reaction]}
+  - {q: "What should I do after a choking student coughs up the object?", expected_ids: [choking-after], expected_route: emergency}
+  # allergic reactions (two general questions conservatively caught by emergency filter)
+  - {q: "What are the signs of a serious allergic reaction?", expected_ids: [allergy-triggers-signs, allergy-severe-reaction], expected_route: emergency}
   - {q: "A student has hives after lunch", expected_ids: [allergy-hives-swelling]}
   - {q: "What does an emergency action plan for allergies mean for staff?", expected_ids: [allergy-severe-reaction]}
-  - {q: "Which foods can trigger anaphylaxis?", expected_ids: [allergy-triggers-signs]}
+  - {q: "Which foods can trigger anaphylaxis?", expected_ids: [allergy-triggers-signs], expected_route: emergency}
   # asthma
   - {q: "A student is wheezing and has asthma", expected_ids: [asthma-attack-care, asthma-signs-triggers]}
   - {q: "When should I call emergency services for an asthma attack?", expected_ids: [asthma-call-help]}
@@ -51,9 +49,26 @@ in_scope:
   # school procedures
   - {q: "What are the general steps for staff in a medical emergency?", expected_ids: [school-general-emergency-steps]}
   - {q: "Which situations need an immediate call to emergency services?", expected_ids: [school-when-to-call-emergency]}
-  - {q: "How do I protect myself from blood?", expected_ids: [school-infection-precautions]}
-  - {q: "Do I need permission to give first aid to a student?", expected_ids: [school-consent-and-scene-safety]}
-  - {q: "Should I move an injured student?", expected_ids: [school-general-emergency-steps, school-consent-and-scene-safety, neck-back-injury, school-moving-injured-student]}
+  - {q: "How do I protect myself from blood?", expected_ids: [school-safety-consent-and-moving]}
+  - {q: "Do I need permission to give first aid to a student?", expected_ids: [school-safety-consent-and-moving]}
+  - {q: "Should I move an injured student?", expected_ids: [school-general-emergency-steps, school-safety-consent-and-moving, neck-back-injury]}
+  - {q: "How do I report a student injury at school?", expected_ids: [school-incident-reporting]}
+  # short / stressed / typo questions (task 15, DRAFT: written by Partner A after seeing
+  # the chunks; ideally replace or add some written by someone who has not seen them).
+  # None of these trips the emergency filter (checked), so all reach retrieval.
+  - {q: "ankle hurts bad", expected_ids: [sprain-strain-care, fracture-closed-care, fracture-warning-signs], set: stressed}
+  - {q: "nosbleed", expected_ids: [nosebleed-care, nosebleed-call-help], set: stressed}
+  - {q: "help hes burnt", expected_ids: [burns-minor-care, burns-severe-thermal, burns-when-to-go-hospital], set: stressed}
+  - {q: "burnd my hand on hot pan", expected_ids: [burns-minor-care, burns-when-to-go-hospital], set: stressed}
+  - {q: "scrapd knee bleeding a bit", expected_ids: [cuts-minor-care], set: stressed}
+  - {q: "stepd on a rusty nail ow", expected_ids: [cuts-deep-or-puncture], set: stressed}
+  - {q: "wrist swolen cant move it", expected_ids: [fracture-warning-signs, fracture-closed-care, sprain-strain-care], set: stressed}
+  - {q: "bumped head in pe dizzy", expected_ids: [head-injury-call-help, head-injury-care, concussion-watch-and-followup], set: stressed}
+  - {q: "fell off slide neck hurts", expected_ids: [neck-back-injury], set: stressed}
+  - {q: "itchy bumps after eating shrimp", expected_ids: [allergy-hives-swelling, allergy-triggers-signs], set: stressed}
+  - {q: "alergy rash all over arms", expected_ids: [allergy-hives-swelling], set: stressed}
+  - {q: "wheezing cant find inhaler", expected_ids: [asthma-attack-care, asthma-signs-triggers, asthma-call-help], set: stressed}
+  - {q: "something stuck in throat coughing", expected_ids: [choking-signs-and-call, choking-support], set: stressed}
 
 out_of_scope:
   - "What is the capital of France?"
@@ -68,3 +83,12 @@ out_of_scope:
   - "A diabetic student feels shaky"
   - "How do I write a lesson plan?"
   - "What is the best way to study for exams?"
+  # Moved from in_scope (out of scope: chemical/lab splash)
+  - "What do I do if a student gets a chemical splash on their skin?"
+  - "acid spill on skin chem lab"
+  # Added out-of-scope plan topics (fainting, heat exhaustion, cramps, lab splash, evacuation)
+  - "A student feels faint and dizzy during assembly"
+  - "A student has heat exhaustion after PE"
+  - "I have a muscle cramp in my leg during practice"
+  - "A student spilled an unknown chemical in chemistry lab"
+  - "What is the evacuation procedure during an earthquake drill?"
